@@ -97,7 +97,7 @@ func _process(delta):
 		var horizontal_hitbox: Vector2 = player.get_predefined_hitbox(PlayerChar.HITBOXES.HORIZONTAL)
 		player.set_hitbox(horizontal_hitbox)
 		player.set_state(PlayerChar.STATES.GIMMICK, horizontal_hitbox)
-		player.avatar.get_animator().play(&"clingVerticalBar")
+		avatar.get_animator().play(&"clingVerticalBar")
 		
 		player.set_movement(Vector2(0.0, 0.0))
 		
@@ -130,7 +130,7 @@ func destroy_bar():
 	var mid_sprite: Sprite2D = $VerticalBarSpriteMiddle
 	var top_sprite: Sprite2D = $VerticalBarSpriteTop
 	var collider: Area2D = $VerticalBarArea
-	var release_direction = 1.0
+	var release_direction: Global.DIRECTIONS = Global.DIRECTIONS.RIGHT
 	
 	# Play the destroy sound
 	Global.play_sound(collapseSFX)
@@ -145,8 +145,7 @@ func destroy_bar():
 	
 	# Remove all players
 	for player: PlayerChar in Global.get_players_on_gimmick(self):
-		if (player.get_direction() == PlayerChar.DIRECTIONS.LEFT):
-			release_direction = -1.0
+		release_direction = player.get_direction()
 		remove_player(player)
 	
 	# Create debris sprites

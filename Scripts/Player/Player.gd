@@ -21,11 +21,7 @@ var isSuper = false
 var shoeTime = 0
 var ringDisTime = 0 # ring collecting disable timer
 
-var hyper_ring = false:
-	set(value):
-		if not hyper_ring and value:
-			sfx[31].play()
-		hyper_ring = value
+var _hyper_ring = false
 
 # water settings
 var water = false
@@ -69,10 +65,8 @@ var current_state = STATES.AIR
 @onready var defaultHitBoxPos = $HitBox.position
 var crouchBox = null
 
-## Shield enumerator.[br]
-## Note: Keep [constant COUNT] as the last entry since it is used to know how
-## many options there are.
-enum SHIELDS {NONE, NORMAL, FIRE, ELEC, BUBBLE, COUNT}
+## Shield enumerator.
+enum SHIELDS { NONE, NORMAL, FIRE, ELEC, BUBBLE }
 var _shield: SHIELDS = SHIELDS.NONE
 @onready var magnetShape = $RingMagnet/CollisionShape2D
 @onready var shieldSprite: AnimatedSprite2D = $Shields
@@ -240,16 +234,19 @@ func _ready():
 			Global.levelTime = Global.checkPointTime
 			break
 	
-	if Global.bonusStageSavedTime:
+	if Global.bonusStageSavedTime != 0:
 		# if bonusStageSavedTime is not 0, set player's stats to memory
 		global_position = Global.bonusStageSavedPosition
 		_camera.global_position = global_position
 		rings = Global.bonusStageSavedRings
 		Global.levelTime = Global.bonusStageSavedTime
+		set_shield(Global.bonus_stage_saved_shield, false)
+		_hyper_ring = Global.bonus_stage_hyper_ring
 		# Clear the memory
 		Global.bonusStageSavedPosition = Vector2.ZERO
 		Global.bonusStageSavedRings = 0
 		Global.bonusStageSavedTime = 0.0
+		Global.bonus_stage_saved_shield = SHIELDS.NONE
 	
 	# Character settings
 	var avatar = playeravatars[0]
@@ -562,15 +559,15 @@ func _physics_process(delta):
 	
 	# physics sets
 	# collide with solids if not rolling layer
-	set_collision_mask_value(16,!attacking)
+	set_collision_mask_value(Global.COLLISION_LAYERS.SOLID_IF_NOT_ROLLING, not attacking)
 	# collide with solids if not knuckles layer
-	set_collision_mask_value(19,!character == Global.CHARACTERS.KNUCKLES)
+	set_collision_mask_value(Global.COLLISION_LAYERS.SOLID_IF_NOT_KNUCKLES, (character != Global.CHARACTERS.KNUCKLES))
 	# collide with solids if not rolling or not knuckles layer
-	set_collision_mask_value(21,(character != Global.CHARACTERS.KNUCKLES and !attacking))
+	set_collision_mask_value(Global.COLLISION_LAYERS.SOLID_IF_NOT_ROLLING_OR_NOT_KNUCKLES, (character != Global.CHARACTERS.KNUCKLES and not attacking))
 	# damage mask bit
-	set_collision_layer_value(20,attacking)
+	set_collision_layer_value(Global.COLLISION_LAYERS.DAMAGE_ENTITIES, attacking)
 	# water surface running
-	set_collision_mask_value(23,ground and absf(_ground_speed) >= 7.0*60 and !water)
+	set_collision_mask_value(Global.COLLISION_LAYERS.WATER_SURFACE, ground and absf(_ground_speed) >= 7.0 * 60 and not water)
 	
 	if (ground):
 		_ground_speed = movement.x
@@ -833,21 +830,21 @@ func hit_player(damagePoint:Vector2 = global_position, damageType: Global.HAZARD
 			var ring_class: PackedScene = Ring
 			var accumulated_value: float = 0.0
 			var ring_velocity: Vector2
-			if hyper_ring:
+			if _hyper_ring:
 				ring_class = BigRing
 				max_count = 8
 				phase_2_count = 4
 				# adjust the angle step accordingly, as we generate 4 times less rings
 				ring_angle_step = RING_ANGLE_STEP * 4
 			var num_generated_rings: int = min(rings, max_count)
-			var value_per_hyper_ring: float = (float(rings) / num_generated_rings) if hyper_ring else 0.0
+			var value_per_hyper_ring: float = (float(rings) / num_generated_rings) if _hyper_ring else 0.0
 			while ring_count < num_generated_rings:
 				# Create ring
 				var ring = ring_class.instantiate()
 				ring.global_position = global_position
 				ring.scattered = true
 
-				if hyper_ring:
+				if _hyper_ring:
 					# In Sonic Mania, Hyper Ring generates up to 8 large rings, each worth a fraction
 					# of the player's total amount of rings. In our implementation, instead of
 					# naively rounding down the value of each ring when converting from float to int,
@@ -877,7 +874,7 @@ func hit_player(damagePoint:Vector2 = global_position, damageType: Global.HAZARD
 					ring_angle = RING_STARTING_ANGLE # Reset angle
 				get_parent().add_child(ring)
 			rings = 0
-			hyper_ring = false
+			_hyper_ring = false
 		elif _shield == SHIELDS.NONE and is_independent():
 			kill()
 		else:
@@ -1182,15 +1179,15 @@ func action_water_run_handle():
 	var touchWater = false
 	var colCheck = move_and_collide(Vector2.DOWN.rotated(rotation),true)
 	if colCheck:
-		touchWater = colCheck.get_collider().get_collision_layer_value(23)
+		touchWater = colCheck.get_collider().get_collision_layer_value(Global.COLLISION_LAYERS.WATER_SURFACE)
 	
 	# enable dash dust if touching water
-	dash.visible = (get_collision_mask_value(23) and touchWater and ground)
+	dash.visible = (get_collision_mask_value(Global.COLLISION_LAYERS.WATER_SURFACE) and touchWater and ground)
 	dash.scale.x = sign(movement.x)
 	dash.position.y = $HitBox.shape.size.y/2.0
 
 	# play water run sound
-	if get_collision_mask_value(23) and touchWater and ground:
+	if get_collision_mask_value(Global.COLLISION_LAYERS.WATER_SURFACE) and touchWater and ground:
 		if !sfx[29].playing:
 			sfx[29].play()
 	else:
@@ -1381,7 +1378,8 @@ func set_predefined_hitbox(which: PlayerChar.HITBOXES, force_pose_change: bool =
 
 ## Sets the player's shield.[br]
 ## [param setShieldID] — which shield the player should get.
-func set_shield(setShieldID: PlayerChar.SHIELDS) -> void:
+## [param play_sound] — whether to play the corresponding sound.
+func set_shield(setShieldID: PlayerChar.SHIELDS, play_sound: bool = true) -> void:
 	magnetShape.disabled = true
 	# verify not in water and shield compatible
 	if water and (setShieldID == SHIELDS.FIRE or setShieldID == SHIELDS.ELEC):
@@ -1393,17 +1391,17 @@ func set_shield(setShieldID: PlayerChar.SHIELDS) -> void:
 	match (_shield):
 		SHIELDS.NORMAL:
 			shieldSprite.play("Default")
-			sfx[5].play()
+			if play_sound: sfx[5].play()
 		SHIELDS.ELEC:
 			shieldSprite.play("Elec")
-			sfx[10].play()
+			if play_sound: sfx[10].play()
 			magnetShape.disabled = false
 		SHIELDS.FIRE:
 			shieldSprite.play("Fire")
-			sfx[11].play()
+			if play_sound: sfx[11].play()
 		SHIELDS.BUBBLE:
 			shieldSprite.play("Bubble")
-			sfx[12].play()
+			if play_sound: sfx[12].play()
 		_: # disable
 			shieldSprite.visible = false
 
@@ -1412,7 +1410,20 @@ func set_shield(setShieldID: PlayerChar.SHIELDS) -> void:
 ## values of the [enum SHIELDS] enumerator for the player.
 func get_shield() -> PlayerChar.SHIELDS:
 	return _shield
-	
+
+
+## Gives the player a Hyper Ring. Plays the acquisition sound if [param status]
+## is [code]true[/code] and the player didn't previously have that item.
+func set_hyper_ring(status: bool) -> void:
+	if status and not _hyper_ring:
+		sfx[31].play()
+	_hyper_ring = status
+
+
+## Returns [code]true[/code] if the player has a Hyper Ring, [code]false[/code] otherwise.
+func has_hyper_ring() -> bool:
+	return _hyper_ring
+
 
 ## Returns the current [code]PlayerAvatar[/code] for the player. You should use this to get
 ## to character-specific properties and the animator.
@@ -1420,18 +1431,11 @@ func get_avatar() -> PlayerAvatar:
 	return self.player_avatar
 
 
-## Available directions for the player to use when using [method set_direction].
-enum DIRECTIONS {LEFT, RIGHT} # I'd wager there is already something more appropriate
-
-
-## Sets the direction of the player's sprite and direction value.
-func set_direction(new_direction: PlayerChar.DIRECTIONS) -> void:
-	if new_direction == DIRECTIONS.LEFT:
-		_direction = -1.0
-		sprite.flip_h = true
-		return
-	_direction = 1.0
-	sprite.flip_h = false
+## Sets the direction of the player's sprite and direction value
+## using the [enum Global.DIRECTIONS] enum.
+func set_direction(new_direction: Global.DIRECTIONS) -> void:
+	_direction = new_direction
+	sprite.flip_h = (new_direction == Global.DIRECTIONS.LEFT)
 
 
 ## Analog of [member set_direction], but works based on a signed floating-point value.
@@ -1444,9 +1448,10 @@ func set_direction(new_direction: PlayerChar.DIRECTIONS) -> void:
 ## [param change_sprite_direction] - if [code]false[/code], only the movement direction
 ## is changed, and the sprite direction ([code]sprite.flip_h[/code]) is kept the same.
 func set_direction_signed(new_direction: float, change_sprite_direction: bool = true) -> void:
-	_direction = signf(new_direction)
-	if change_sprite_direction:
-		sprite.flip_h = (_direction < 0.0)
+	if absf(new_direction) != 0.0:
+		_direction = signf(new_direction)
+		if change_sprite_direction:
+			sprite.flip_h = (_direction < 0.0)
 
 
 ## Flips player's movement direction.[br]
@@ -1456,15 +1461,34 @@ func flip_movement_direction() -> void:
 	_direction = -_direction
 
 
-## Gets the player's direction using the [enum DIRECTIONS] enum.
-func get_direction() -> PlayerChar.DIRECTIONS:
-	return DIRECTIONS.RIGHT if _direction > 0.0 else DIRECTIONS.LEFT
+enum BOUNCE_MODES {
+	NORMAL,   ## For a normal aerial bounce, player will go through the enemy if hit from below,
+			  ## bounce off the top of the enemy if hit from above
+	BOSS,     ## Bouncing off of a boss normally means the player bounces back in the direction they
+			  ## came from regardless if it's from above or below.
+	GIMMICK,  ## Let the gimmick decide the motion of the bounce, any animations, while the state is
+			  ## responsible for whatever other cleanup is involved (like resetting abilities in the
+			  ## case of Shadow's homing attack
+}
+## Invokes the current bounce behavior of the player (state dependent) -- used to handle
+## the behaviors associated with the player jumping on top of enemies and monitors, possibly some
+## others.
+## [param source] - What enemy or similar object did the player kill to trigger this bounce check
+## [param bounce_mode] - What the bounce mode should be - see BOUNCE_MODES enum for list of available modes
+##                Note that not every state is necessarily going to care what the bounce mode is.
+func player_bounce(source: Node2D, bounce_mode: PlayerChar.BOUNCE_MODES) -> void:
+	var current_state_obj: PlayerState = get_state_object(current_state)
+	player_avatar.handle_bounce()
+	current_state_obj.state_player_bounce(source, bounce_mode)
 
 
-## Gets the player's direction in a way that is useful for calculations.[br]
-## Returns [code]-1.0[/code] if left, or [code]1.0[/code] if right.
-func get_direction_multiplier() -> float:
-	return _direction
+## Gets the player's direction using the [enum Global.DIRECTIONS] enum.[br]
+## The value returned by this function can also be used in calculations, e.g.:
+## [codeblock]
+## offset = 10.0 * player.get_direction()
+## [/codeblock]
+func get_direction() -> Global.DIRECTIONS:
+	return Global.DIRECTIONS.RIGHT if _direction > 0.0 else Global.DIRECTIONS.LEFT
 
 
 ## Gets the player's ground speed.
@@ -1521,41 +1545,56 @@ func show_invincibility_barrier() -> void:
 # Also be aware that failing to disconnect a gimmick when you should is going to cause lots of
 # problems with other gimmick interactions.
 
-## Binds the player to the requested gimmick.[br]
+func _clean_up_gimmick_vars() -> void:
+	var new_variables: Dictionary = {}
+	for var_name: StringName in gimmick_variables:
+		if var_name.begins_with("_"):
+			new_variables[var_name] = gimmick_variables[var_name]
+	gimmick_variables = new_variables
+
+
+## Binds the player to the requested gimmick. Cleans up all [i]non-persistent[/i]
+## gimmick variables (see [method set_gimmick_var] for the definition of
+## [i]persistent[/i] variables).[br]
 ## [param gimmick] — gimmick to bind the player to.[br]
-## [param allowSwap] — enable to make the new gimmick execute its on force detach callback and to
+## [param allowSwap] — enable to make the old gimmick execute its own
+##        [method ConnectableGimmick.player_force_detach_callback] and to
 ##        allow the new gimmick to replace one that is already attached.[br]
 ## Returns [code]true[/code] if gimmick was able to be connected, [code]false[/code] otherwise.[br]
 ## Note: Never returns [code]false[/code] if [param allowSwap] is set.
 func set_active_gimmick(gimmick : ConnectableGimmick, allowSwap : bool=false) -> bool:
-	if allowSwap:
-		if active_gimmick != null: # if there is already an active gimmick, we need to run that
-								  # gimmicks player forced detached callback.
-			active_gimmick.player_force_detach_callback(self)
-		
-		active_gimmick = gimmick
-		return true
-	
-	# when swap is not allowed, we only set it if the player isn't already attached to another gimmick.
 	if active_gimmick != null:
-		return false
+		# when swap is not allowed, we only set it if the player
+		# isn't already attached to another gimmick
+		if not allowSwap:
+			return false
+		
+		# if there is already an active gimmick, we need
+		# to run that gimmick's player forced detached callback
+		active_gimmick.player_force_detach_callback(self)
 	
+	_clean_up_gimmick_vars()
 	active_gimmick = gimmick
 	return true
 
 
-## Unbinds the gimmick from the player (you could just use [code]null[/code]
-## on [method set_active_gimmick] too).
+## Unbinds the gimmick from the player. Cleans up all [i]"non-persistent"[/i]
+## gimmick variables (see [method set_gimmick_var] for the definition of
+## [i]persistent[/i] variables).
 func unset_active_gimmick() -> void:
+	_clean_up_gimmick_vars()
 	active_gimmick = null
 
 
 ## Unbinds the player from its current gimmick, but only after running its force detach callback.
+## Cleans up all [i]"non-persistent"[/i] gimmick variables (see [method set_gimmick_var]
+## for the definition of [i]persistent[/i] variables).
 func force_detach() -> void:
 	if active_gimmick == null:
 		return
 
 	active_gimmick.player_force_detach_callback(self)
+	_clean_up_gimmick_vars()
 	active_gimmick = null
 
 
@@ -1566,12 +1605,23 @@ func get_active_gimmick() -> ConnectableGimmick:
 	return active_gimmick
 
 
-## Sets a value in the player's gimmick variable dictionary. Uses a key-value pair.
+## Sets a value in the player's gimmick variable dictionary. Uses a key-value pair.[br]
+## [b]Note:[/b] Prefixing the name with [code]"_"[/code] would make the variable
+## [i]"persistent"[/i]: [method set_active_gimmick], [method unset_active_gimmick]
+## and [method force_detach] won't remove it automatically, so you'll need
+## to clean it up manually using [method unset_gimmick var].[br]
+## [b]Note (2):[/b] creating a gimmick variable right before calling [method set_active_gimmick]
+## would result in the variable getting immediately removed by the latter, if the variable wasn't
+## [i]"presistent[/i] (see above).
 func set_gimmick_var(gimmickVarName: String, gimmickVarValue) -> void:
 	gimmick_variables[gimmickVarName] = gimmickVarValue
 
 
-## Removes a variable from the player's gimmick variable dictionary. Provide a key.
+## Removes a variable from the player's gimmick variable dictionary. Provide a key.[br]
+## [b]Note:[/b] There's no need to call this function when using
+## [member set_active_gimmick] or [member unset_active_gimmick], as these
+## functions automatically clean up all [i]"non-persistent"[/i] gimmick variables
+## (see [method set_gimmick_var] for the definition of [i]persistent[/i] variables).
 func unset_gimmick_var(gimmickVarName) -> void:
 	gimmick_variables.erase(gimmickVarName)
 
@@ -1583,8 +1633,7 @@ func get_gimmick_var(gimmickVarName, default: Variant = null):
 
 ## Removes all currently locked gimmicks from the player's locked gimmick list.
 func clear_locked_gimmicks():
-	for i in range(max_locked_gimmicks):
-		locked_gimmicks[i] = null
+	locked_gimmicks.fill(null)
 	locked_gimmicks_index = 0
 
 
@@ -1592,14 +1641,9 @@ func clear_locked_gimmicks():
 ## [param gimmick] — which gimmick should be locked.[br]
 ## [param lock_time] — how long should the gimmick be locked in seconds.
 func timed_gimmick_lock(gimmick: ConnectableGimmick, lock_time: float) -> void:
-	var unlock_func = func ():
-		clear_single_locked_gimmick(gimmick)
-	
-	var timer:SceneTreeTimer = get_tree().create_timer(lock_time, false)
-	timer.timeout.connect(unlock_func, CONNECT_DEFERRED)
-	
 	add_locked_gimmick(gimmick)
-	pass
+	await get_tree().create_timer(lock_time, false).timeout
+	clear_single_locked_gimmick.call_deferred(gimmick)
 
 
 ## Removes a single locked gimmick from the player's locked gimmick list if

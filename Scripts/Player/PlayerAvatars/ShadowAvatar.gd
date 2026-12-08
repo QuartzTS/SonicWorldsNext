@@ -18,6 +18,15 @@ enum CHAR_STATES {
 
 @onready var sfx = $SFX.get_children()
 @onready var vfx_animator: AnimationPlayer = $Sprite2D/VFXAnimator
+@onready var homing_tracker: TargetTracker = $HomingAttackArea
+@onready var homing_reticle: HomingAttackReticle = $HomingAttackReticle
+@onready var parent: PlayerChar = get_parent()
+@onready var homing_attack_state: HomingAttackState = $CharacterStates/ShadowHomingAttack
+@onready var stomp_state: PlayerState = $CharacterStates/ShadowStomp
+
+var homing_attack_cur_target: Node2D = null
+
+var burst = preload("res://Entities/PlayerAvatars/ShadowExtras/ShadowBurst.tscn") #ShadowExtras/ShadowBurst.tscn
 
 # All attributes for this base class are used by Shadow
 func get_hitbox(hitbox_type: PlayerChar.HITBOXES):
@@ -40,6 +49,30 @@ func _process(delta: float) -> void:
 	# Copy orientational properties of the player srite to the flame sprite
 	$Sprite2D/Flames.flip_h = $Sprite2D.flip_h
 	$Sprite2D/Flames.flip_v = $Sprite2D.flip_v
+	
+	ability_lock_timer -= delta
+	
+	# Used to control the orientation of the collision box
+	controller_direction = Vector2(parent.get_x_input(), parent.get_y_input())
+	
+	# Used for determining best angle only, does not impact collision box orientation
+	var preferred_angle = controller_direction
+	
+	# If the player is holding in an upward direction, this does not control
+	if controller_direction.y < 0:
+		controller_direction.y = 0
+	
+	# Allow the player to adjust the collision box direction
+	# XXX Consider moving homing attack field stuff to jump process
+	homing_tracker.set_rotation(0)
+	var direction_sign: float = parent.get_direction()
+	homing_tracker.scale.x = direction_sign
+	if controller_direction.length() > 0:
+		homing_tracker.set_rotation((controller_direction * direction_sign).angle())
+			
+	# If grounded, go ahead and set the current target for the homing attack tracker off
+	if parent.is_on_ground() and homing_reticle.current_target != null:
+		homing_reticle.set_target(null)
 	
 func _on_player_animation_animation_started(anim_name: StringName) -> void:
 	var flame_anim: String = $FlameAnimator.current_animation
@@ -108,15 +141,45 @@ func shadow_boost_pressed_or_held(player: PlayerChar) -> bool:
 
 #endregion
 
+func shadow_jump_dash(player: PlayerChar):
+	# Spawn effect
+	var burst = burst.instantiate()
+	Global.get_level().add_child(burst)
+	burst.global_position = global_position
+	
+	# play sound
+	sfx[2].play() # Jump Dash Sound
+	
+	# enable wall cling
+	cling_enabled = true
+	
+	player.movement = Vector2(6.0 * player.get_direction(), -2.0) * 60.0
+	homing_attack_available = false
+	
+	# Mostly only needed in case we have to cancel the stomp state
+	player.set_state(PlayerChar.STATES.JUMP)
+	
+	# Set animation
+	$PlayerAnimation.play("roll")
+
+func shadow_homing_attack(player: PlayerChar):
+	# play sound
+	sfx[3].play() # Homing Attack sound
+	homing_attack_state.set_target(homing_attack_cur_target)
+	homing_reticle.set_target(null)
+	homing_attack_cur_target = null
+	$PlayerAnimation.play("roll")
+	player.set_character_action_state(CHAR_STATES.SHADOW_HOMING_ATTACK, Vector2.ZERO, false)
+	homing_attack_available = false
+
+
 ## Functions used to apply Shadow's special abilities
 #region action_callbacks
-func shadow_jump_actions_callback(_state: PlayerState, player: PlayerChar, _delta: float):
-	if shadow_homing_attack_pressed(player):
-		print("Engage Homing Attack / Jump Dash!")
+func shadow_jump_actions_callback(_state: PlayerState, player: PlayerChar, _delta: float) -> bool:
+	if shadow_boost_pressed(player):
 		return true
 		
-	if shadow_stomp_attack_pressed(player) and stomp_available:
-		print("Engage Stomp!")
+	if stomp_available and shadow_stomp_attack_pressed(player) :
 		stomp_available = false # prevent stomp until next landing or reset triggered
 		
 		$PlayerAnimation.play("stomp")
