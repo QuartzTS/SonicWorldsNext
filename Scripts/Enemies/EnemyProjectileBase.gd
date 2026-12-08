@@ -31,7 +31,7 @@ var force_reflect
 func _ready():
 	$projectile.frame = 0
 
-func _process(delta):
+func _physics_process(delta: float) -> void:
 	for item in entities_hit:
 		if item is PlayerChar and !reflected:
 			var player : PlayerChar = item
@@ -60,7 +60,7 @@ func _on_body_exited(body):
 
 
 func _on_DamageArea_area_entered(area):
-	if area.get("parent") != null and area.get_collision_layer_value(20):
+	if area.get(&"parent") != null and area.get_collision_layer_value(Global.COLLISION_LAYERS.DAMAGE_ENTITIES):
 		if !entities_hit.has(area.parent):
 			force_reflect = true
 			entities_hit.append(area.parent)

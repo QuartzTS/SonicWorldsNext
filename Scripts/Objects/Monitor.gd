@@ -130,7 +130,7 @@ func destroy():
 		ITEMS.ROBOTNIK:
 			playerTouch.hit_player(playerTouch.global_position, Global.HAZARDS.NORMAL, 9, true)
 		ITEMS.HYPER_RING:
-			playerTouch.hyper_ring = true
+			playerTouch.set_hyper_ring(true)
 
 func set_destroyed():
 	# deactivate
@@ -155,7 +155,8 @@ func physics_collision(body: PlayerChar, hitVector):
 		if body.movement.y < 0:
 			body.movement.y *= -1
 	# check that player has the rolling layer bit set
-	elif body.get_collision_layer_value(20):
+	elif body.get_collision_layer_value(Global.COLLISION_LAYERS.DAMAGE_ENTITIES):
+		body.player_bounce(self, PlayerChar.BOUNCE_MODES.GIMMICK)
 		# Bounce from below
 		if hitVector.x != 0:
 			# check conditions for interaction (and the player is the first player)

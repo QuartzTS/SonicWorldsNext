@@ -9,33 +9,34 @@ var defaultMovement = true
 
 signal destroyed
 
-func _process(delta):
+func _ready() -> void:
+	if Engine.is_editor_hint():
+		set_physics_process(false)
+		return
+	
+	# Check if the badnik was previously destroyed.
+	if Global.nodeMemory.has(get_path()):
+		queue_free()
+		return
+
+func _physics_process(delta: float) -> void:
 	# loop through players as i
 	for i in playerHit:
 		# check if damage entity is on or supertime is bigger then 0
-		if (i.get_collision_layer_value(20) or i.supTime > 0 or forceDamage):
-			# check player is not on floor
-			if !i.ground:
-				if i.movement.y > 0 and i.global_position.y < global_position.y:
-					# Inverse velocity is moving downward and hitting an enemy from above
-					i.movement.y = -i.movement.y
-				elif i.movement.y <= 0:
-					# Push down very slightly is hitting an enmy moving upward
-					i.movement.y += 100
-				else:
-					# If neither are true, just gain a little upward speed
-					i.movement.y -= 100
-				if i.get_shield() == PlayerChar.SHIELDS.BUBBLE:
-					i.emit_enemy_bounce()
+		if i.get_collision_layer_value(Global.COLLISION_LAYERS.DAMAGE_ENTITIES) or i.supTime > 0.0 or forceDamage:
+			# Invoke player bounce checks and logic
+			print("Invoking player bounce")
+			i.player_bounce(self, PlayerChar.BOUNCE_MODES.NORMAL)
 			# destroy
 			Score.create(get_parent(), global_position, Global.SCORE_COMBO[min(Global.SCORE_COMBO.size()-1,i.enemyCounter)])
 			i.enemyCounter += 1
 			destroy()
 			# cut the script short
-			return false
-		# if destroying the enemy fails and hit player exists then hit player
-		if (i.has_method("hit_player")):
-			i.hit_player(global_position,damage_type)
+			return
+		
+		# if destroying the enemy fails then hit player
+		i.hit_player(global_position, damage_type)
+		
 	# move
 	if defaultMovement:
 		translate(velocity*delta)
@@ -52,7 +53,7 @@ func _on_body_exited(body):
 
 func _on_DamageArea_area_entered(area):
 	# damage checking
-	if area.get("parent") != null and area.get_collision_layer_value(20):
+	if area.get(&"parent") != null and area.get_collision_layer_value(Global.COLLISION_LAYERS.DAMAGE_ENTITIES):
 		if !playerHit.has(area.parent):
 			forceDamage = true
 			playerHit.append(area.parent)
@@ -68,9 +69,29 @@ func destroy():
 	# Remember I died. RIP.
 	Global.nodeMemory.append(get_path())
 	# free node
-	queue_free()
 
-## Check if the badnik was previously destroyed.
-func check_if_destroyed():
-	if Global.nodeMemory.has(get_path()):
-		queue_free()
+	#queue_free()
+	
+	# Turn off visibility of object
+	visible = false
+	set_process(false)
+	set_physics_process(false)
+	
+	# Turn off collision layer/mask for the enemy itself
+	set_deferred("collision_layer", 0)
+	set_deferred("collision_mask", 0)
+	
+	# Turn off collision for any Area2D within the enemy
+	for area: CollisionObject2D in find_children("*", "CollisionObject2D", true):
+		#print("disabling %s" % area)
+		area.set_deferred("collision_layer", 0)
+		area.set_deferred("collision_mask", 0)
+
+## Ported from Sonic 2: Retold and optimized. Get the nearest player to this object, respective to only the X position.
+func get_nearest_player_by_x() -> float:
+	var x_diff: float = 64000
+	for player in Global.players:
+		var result: float = global_position.x - player.global_position.x
+		if  abs(x_diff) > abs(result):
+			x_diff = result
+	return x_diff

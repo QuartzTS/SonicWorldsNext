@@ -30,8 +30,8 @@ func _physics_process(delta):
 		# loop through players as i
 		for i: PlayerChar in playerHit:
 			# check if damage entity is on or supertime is bigger then 0
-			if (i.get_collision_layer_value(20) or i.supTime > 0 or forceDamage):
-				i.movement = i.movement*-0.5
+			if i.get_collision_layer_value(Global.COLLISION_LAYERS.DAMAGE_ENTITIES) or i.supTime > 0 or forceDamage:
+				i.player_bounce(self, PlayerChar.BOUNCE_MODES.BOSS)
 				# hit
 				if hp > 0:
 					$Hit.play()
@@ -49,11 +49,12 @@ func _physics_process(delta):
 						i.get_state_object(PlayerChar.STATES.GLIDE).is_fall = true
 				# check if dead
 				if hp <= 0:
+					for target: Targetable in find_children("*", "Targetable", true):
+						target.set_deferred(&"collision_layer", 0)
 					defeated.emit()
-			# if destroying the enemy fails and hit player exists then hit player
-			elif (i.has_method("hit_player")):
-				if i.hit_player(global_position,damage_type):
-					hit_player.emit()
+			# if destroying the enemy fails then hit player
+			elif i.hit_player(global_position, damage_type):
+				hit_player.emit()
 
 func _on_body_entered(body):
 	# add to player list
@@ -68,7 +69,7 @@ func _on_body_exited(body):
 
 func _on_DamageArea_area_entered(area):
 	# damage checking
-	if area.get("parent") != null and area.get_collision_layer_value(20):
+	if area.get(&"parent") != null and area.get_collision_layer_value(Global.COLLISION_LAYERS.DAMAGE_ENTITIES):
 		if !playerHit.has(area.parent):
 			forceDamage = true
 			playerHit.append(area.parent)

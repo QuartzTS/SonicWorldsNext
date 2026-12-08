@@ -42,10 +42,10 @@ func state_physics_process(delta: float) -> void:
 	
 	var layerMemory = parent.collision_layer
 	# set parent layer to collide with terrain
-	parent.set_collision_layer_value(1,true)
-	parent.set_collision_layer_value(2,true)
-	parent.set_collision_layer_value(3,true)
-	parent.set_collision_layer_value(4,true)
+	parent.set_collision_layer_value(Global.COLLISION_LAYERS.TOP_SOLID, true)
+	parent.set_collision_layer_value(Global.COLLISION_LAYERS.LEFT_SOLID, true)
+	parent.set_collision_layer_value(Global.COLLISION_LAYERS.RIGHT_SOLID, true)
+	parent.set_collision_layer_value(Global.COLLISION_LAYERS.BOTTOM_SOLID, true)
 	
 	# Do a test move to make sure we aren't inside an object, if not in a free location then just do fly logic
 	if !goToNormal or parent.test_move(parent.global_transform,Vector2.ZERO):
@@ -73,7 +73,8 @@ func state_physics_process(delta: float) -> void:
 		if abs(distance)/16 > abs(parent.movement.x/60):
 			parent.movement.x = (distance/16)*60
 		
-		parent.set_direction_signed(signf(distance))
+		parent.set_direction_signed(distance)
+		parent.sprite.flip_h = (parent.get_direction() == Global.DIRECTIONS.LEFT)
 	else: # Go back to normal
 		# restore layer
 		parent.collision_layer = layerMemory
@@ -87,7 +88,7 @@ func state_physics_process(delta: float) -> void:
 				parent.collision_mask = parent.defaultMask
 				parent.set_state(parent.STATES.AIR)
 				parent.movement = Vector2.ZERO
-				parent.collissionLayer = partner.collissionLayer
+				parent.collision_plane = partner.collision_plane
 				# copy limits to avoid out of bounds errors
 				var camera: PlayerCamera = parent.get_camera()
 				var partner_camera: PlayerCamera = partner.get_camera()
