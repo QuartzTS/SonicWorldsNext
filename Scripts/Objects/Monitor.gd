@@ -15,6 +15,8 @@ var playerTouch: PlayerChar = null
 var isActive = true
 var Explosion = preload("res://Entities/Misc/BadnickSmoke.tscn")
 
+@onready var tracker_target: Targetable = $HomingAttackTarget
+
 enum ITEMS {
 	# when adding new item types, please make sure
 	# 1up is the last item in the list
@@ -96,6 +98,7 @@ func destroy():
 	# play destruction animation
 	$Animator.play("DestroyMonitor")
 	$SFX/Destroy.play()
+	tracker_target.set_deferred("collision_layer", 0) # Disable the homing attack target
 	# wait for animation to finish
 	await $Animator.animation_changed
 	# enable effect
@@ -110,7 +113,8 @@ func destroy():
 		ITEMS.INVINCIBILITY:
 			if !playerTouch.get("isSuper"):
 				playerTouch.supTime = 20
-				playerTouch.show_invincibility_barrier()
+				playerTouch.shieldSprite.visible = false # turn off barrier for stars
+				playerTouch.get_node("InvincibilityBarrier").visible = true
 				MusicController.play_music_theme(MusicController.MusicTheme.INVINCIBLE)
 		ITEMS.SHIELD:
 			playerTouch.set_shield(playerTouch.SHIELDS.NORMAL)
@@ -136,6 +140,7 @@ func set_destroyed():
 	# deactivate
 	isActive = false
 	physics = false
+	tracker_target.set_deferred("collision_layer", 0) # Disable the homing attack target
 	$Animator.play("DestroyMonitor")
 
 func _physics_process(delta):
@@ -185,5 +190,6 @@ func physics_collision(body: PlayerChar, hitVector):
 func _on_InstaArea_area_entered(area):
 	if area.get("parent") != null and isActive:
 		playerTouch = area.parent
-		area.parent.movement.y *= -1
+		playerTouch.movement.y *= -1
+		playerTouch.player_bounce(self, PlayerChar.BOUNCE_MODES.GIMMICK)
 		destroy()

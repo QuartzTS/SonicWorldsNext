@@ -50,6 +50,7 @@ var ringChannel = 0
 
 var Particle = preload("res://Entities/Misc/GenericParticle.tscn")
 var CountDown = preload("res://Entities/Misc/CountDownTimer.tscn")
+var RotatingParticle = preload("res://Entities/Misc/RotatingParticle.tscn")
 
 # ================
 
@@ -74,8 +75,6 @@ var reflective = false # used for reflecting projectiles
 
 # State array
 @onready var state_list = $States.get_children()
-
-@onready var invincibility_barrier: Node2D = $InvincibilityBarrier
 
 # Animation related
 # XXX This will all be deprecated soon. Use get_avatar() to get at all the sprite/animation stuff instead.
@@ -426,7 +425,7 @@ func _process(delta):
 		if !isSuper:
 			supTime -= delta
 		else:
-			invincibility_barrier.visible = false
+			$InvincibilityBarrier.visible = false
 			# Animate Palette
 			# check if ring count is greater then 0
 			# deactivate if stage cleared
@@ -441,7 +440,7 @@ func _process(delta):
 		if (supTime <= 0):
 			if (_shield != SHIELDS.NONE):
 				shieldSprite.visible = true
-			invincibility_barrier.visible = false
+			$InvincibilityBarrier.visible = false
 			# turn off super palette and physics (if super)
 			if is_instance_valid(superAnimator) and isSuper:
 				isSuper = false
@@ -468,6 +467,27 @@ func _process(delta):
 			visible = true
 	if (ringDisTime > 0) and current_state != STATES.HIT:
 		ringDisTime -= delta
+
+	#Rotating stars
+	if ($InvincibilityBarrier.visible):
+		var stars = $InvincibilityBarrier.get_children()
+		var rot_angle: float = deg_to_rad(360.0*delta*4.0)
+		for i in stars:
+			i.position = i.position.rotated(rot_angle)
+			i.visible = visible
+
+		if (fmod(Global.globalTimer,0.1)+delta > 0.1) and visible:
+			var star = RotatingParticle.instantiate()
+			var starPart = star.get_node("GenericParticle")
+			star.global_position = global_position
+			starPart.getTarget = self
+			starPart.direction = -_direction
+			get_parent().add_child(star)
+			var options = ["StarSingle","StarSinglePat2","default"]
+			starPart.play(options[round(randf()*2)])
+			starPart.frame = randf_range(0,2)
+			starPart.velocity = velocity
+			starPart.position = stars[0].global_position-global_position
 
 	# Animator
 	if current_state != STATES.PEELOUT:
@@ -1041,8 +1061,7 @@ func _touch_ceiling():
 
 
 func _land_floor():
-	
-	abilityUsed = false
+	reset_double_jump_action()
 	# landing movement calculation
 	
 	# recalculate ground angle
@@ -1156,6 +1175,7 @@ func action_jump(animation = "roll", air_jump_control : bool = true, play_sound 
 ## has to be in a state where it is available in the first place to do so.
 func reset_double_jump_action() -> void:
 	abilityUsed = false
+	player_avatar.reset_air_abilities()
 
 
 ## Makes the player emit the [signal enemy_bounced] signal.
@@ -1274,25 +1294,26 @@ func set_state(new_state: PlayerChar.STATES,
 	defaultHitBoxPos = hitBoxOffset.normal
 	$HitBox.position = defaultHitBoxPos
 	
+	# IF the old state is character action, we need to proxy to the real state
+	if current_state == STATES.CHARACTERACTION:
+		var char_state_obj : CharacterActionState = get_state_object(STATES.CHARACTERACTION)
+		var char_action_index := char_state_obj.get_character_action_state_index()
+		old_state_obj = player_avatar.get_character_state_object(char_action_index)
+	
 	if new_state == STATES.CHARACTERACTION:
 		new_state_obj = player_avatar.get_character_state_object(new_character_state)
-		if new_state_obj == null:
-			push_error("Attempted to set CHARACTERACTION with invalid new_character_state")
-			return
 	else:
 		new_state_obj = state_list[new_state]
 	
 	# reset the center offset
 	if centerReference != null:
 		centerReference.position = Vector2.ZERO
-
+		
 	# Run the state exit supplements unless we were told not to. If we are told to bail, do so.
 	if !skip_supplements and old_state_obj.state_exit_entry(new_state, new_character_state) == false:
 		return
-	
+		
 	# Enter the new state. If a supplement tells us to abandon the state change, do so.
-	# TODO XXX Coming later
-	
 	new_state_obj.state_activated()
 	
 	# If we are using a CharacterAction state, we need to set the proxy to the new character action
@@ -1387,7 +1408,7 @@ func set_shield(setShieldID: PlayerChar.SHIELDS, play_sound: bool = true) -> voi
 	
 	_shield = setShieldID
 	# make shield visible if not super and the invincibility barrier isn't going
-	shieldSprite.visible = supTime <= 0
+	shieldSprite.visible = !isSuper and !$InvincibilityBarrier.visible
 	match (_shield):
 		SHIELDS.NORMAL:
 			shieldSprite.play("Default")
@@ -1516,12 +1537,6 @@ func set_horizontal_lock_timer(lock_time: float) -> void:
 ## Sets whether or not the player currently has air control.
 func set_air_control(control: bool) -> void:
 	self.airControl = control
-
-
-## Shows the player's invincibility barrier (doesn't impact the player's invincibility)
-func show_invincibility_barrier() -> void:
-	shieldSprite.visible = false # turn off barrier for stars
-	invincibility_barrier.visible = true
 
 
 # Player Gimmick Interaction

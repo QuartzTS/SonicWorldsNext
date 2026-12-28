@@ -21,7 +21,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	# loop through players as i
-	for i in playerHit:
+	for i: PlayerChar in playerHit:
 		# check if damage entity is on or supertime is bigger then 0
 		if i.get_collision_layer_value(Global.COLLISION_LAYERS.DAMAGE_ENTITIES) or i.supTime > 0.0 or forceDamage:
 			# Invoke player bounce checks and logic
@@ -59,6 +59,7 @@ func _on_DamageArea_area_entered(area):
 			playerHit.append(area.parent)
 
 func destroy():
+	#print("destroyed %s" % self)
 	destroyed.emit()
 	# create explosion
 	var explosion = Explosion.instantiate()
@@ -68,6 +69,9 @@ func destroy():
 	Animal.create(get_parent(), global_position)
 	# Remember I died. RIP.
 	Global.nodeMemory.append(get_path())
+	
+	# We don't want to free the node... that's unnecessary and complicates some interactions that
+	# revolve around collision.
 	# free node
 
 	#queue_free()
