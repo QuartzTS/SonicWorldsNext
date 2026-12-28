@@ -18,12 +18,11 @@ func _ready():
 		if !alreadyChanged:
 			alreadyChanged = true
 			$Warp.play()
-			Main.change_scene(nextScene,"FadeOut",1.0,true)
-
+			Main.change_scene(nextScene,"WhiteOut",1,false)
 
 func _input(event):
 	# check if start gets pressed
 	if event.is_action_pressed("gm_pause") and !alreadyChanged:
 		alreadyChanged = true # used so that room skipping isn't doubled
 		$Warp.play()
-		Main.change_scene(nextScene,"FadeOut",1.0,true)
+		Main.change_scene(nextScene,"WhiteOut",1,false)

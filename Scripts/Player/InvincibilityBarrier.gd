@@ -85,8 +85,8 @@ func _physics_process(delta: float) -> void:
 		star_position_arr[i] = player_position_queue[(memory_index - i * offset_multiplier) % POSITION_QUEUE_LENGTH]
 	
 	# Increment the angles and rotate based on the player's direction
-	star_angle[0] = fmod(star_angle[0] + 101.25 * player.direction * delta * 60, 360) 
-	star_angle[1] = fmod(star_angle[1] + 11.25 * player.direction * delta * 60, 360)
+	star_angle[0] = fmod(star_angle[0] + 101.25 * player.get_direction_multiplier() * delta * 60, 360) 
+	star_angle[1] = fmod(star_angle[1] + 11.25 * player.get_direction_multiplier() * delta * 60, 360)
 	
 	# Draw the stars every frame
 	queue_redraw()
@@ -134,7 +134,7 @@ func _draw() -> void:
 		draw_texture_rect_region(
 			star_spritesheet, # The full spritesheet
 			Rect2( # The position and size in a rect
-				to_local(star_relative_position + star_position_arr[star_pair_num] - Vector2(16, 16)),
+				star_relative_position + to_local(star_position_arr[star_pair_num]) - Vector2(16, 16),
 				Vector2(31, 31)),
 			REGIONS[frame_arr[(star_frame[frame_index] + frame_increment) % frame_arr.size()]] # The drawn region
 		)

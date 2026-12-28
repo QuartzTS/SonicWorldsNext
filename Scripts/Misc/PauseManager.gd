@@ -57,12 +57,17 @@ func _ready():
 
 func _process(_delta):
 	# check if paused and visible, otherwise cancel it out
-	if !get_tree().paused or !visible: return
+	if !get_tree().paused or !visible:
+		return
 	do_lateral_input()
 
 func _input(event):
 	# check if paused and visible, otherwise cancel it out
-	if !get_tree().paused or !visible: return
+	if !get_tree().paused or !visible:
+		# Reset menu when the menu is removed but the menu isn't in action
+		if !visible and menu != 0:
+			set_menu(0)
+		return
 
 	# menu button activate
 	if event.is_action_pressed("gm_pause") or event.is_action_pressed("gm_action"):
@@ -109,46 +114,38 @@ func _input(event):
 						visible = false
 						Global.checkPointTime = 0
 						Global.currentCheckPoint = -1
-						Main.change_scene(Global.currentZone,"FadeOut",1,true)
-						await Main.scene_faded
-						Global.effectTheme.stop()
-						Global.bossMusic.stop()
-						Global.music.stop()
-						Main.set_volume(0)
+						Main.change_scene(Global.currentZone,"FadeOut")
+						#await Main.scene_faded
+						MusicController.reset_music_themes()
 			MENUS.QUIT: # quit option
 				match(option): # Options
 					0: # cancel
 						set_menu(0)
 					1: # ok
 						await get_tree().process_frame
+						MusicController.reset_music_themes()
 						Main.reset_game()
-						set_menu(0)
 
 func do_lateral_input():
 
-	var inputCue = Input.get_vector("gm_left","gm_right","gm_up","ui_down")
-	inputCue.x = round(inputCue.x)
-	inputCue.y = round(inputCue.y)
+	var inputCue: Vector2i = Vector2i(Input.get_vector("gm_left","gm_right","gm_up","ui_down").round())
 	
 	if inputCue.x != 0 and subSoundStep == 0:
 		subSoundStep = 5.0
 		soundStepDelay = 0
 	
 	# change menu options
-	if inputCue.y != lastInput.y:
-		if inputCue.y > 0:
-			choose_option(option+1)
-		elif inputCue.y < 0:
-			choose_option(option-1)
+	if inputCue.y != lastInput.y and inputCue.y != 0:
+		# `inputCue.y` is either 1 or -1, so `option+inputCue.y` will effectively
+		# result in the previous/next option when the player presses up/down
+		choose_option(option+inputCue.y)
 	
 	# Volume controls
 	elif inputCue.x != 0 and menu == MENUS.OPTIONS:
 		var inputDir = inputCue.x
 		
 		# set audio busses
-		var getBus = "SFX"
-		if option > 0:
-			getBus = "Music"
+		var getBus: String = "SFX" if option == 0 else "Music"
 		var soundExample = [$MenuVert,$MenuMusicVolume]
 		
 		match(option):
@@ -162,11 +159,11 @@ func do_lateral_input():
 					soundStepDelay -= 0.1
 			2: # Scale
 				if inputCue.x != 0 and inputCue != lastInput:
-					Global.zoomSize = clamp(Global.zoomSize+inputDir,zoomClamp[0],zoomClamp[1])
-					var window = get_window()
-					var newSize = Vector2i((get_viewport().get_visible_rect().size*Global.zoomSize).round())
-					window.set_position(window.get_position()+(window.size-newSize)/2)
-					window.set_size(newSize)
+					
+					var zoom_size = Global.get_zoom_size()
+					zoom_size = clamp(zoom_size+inputDir,zoomClamp[0],zoomClamp[1])
+					Global.resize_window(zoom_size)
+					
 		$PauseMenu/VBoxContainer.get_child(option+1).get_child(0).text = update_text(option+1)
 	lastInput = inputCue
 
@@ -212,7 +209,7 @@ func update_text(textRow = 0):
 		2: # Music
 			return "music "+str(round(((AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music"))-clampSounds[0])/(abs(clampSounds[0])+abs(clampSounds[1])))*100))
 		3: # Scale
-			return "scale x"+str(Global.zoomSize)
+			return "scale x"+str(Global.get_zoom_size())
 		4: # Full screen
 			return "full screen "+onOff[int(((get_window().mode == Window.MODE_EXCLUSIVE_FULLSCREEN) or (get_window().mode == Window.MODE_FULLSCREEN)))]
 		5: # Smooth Rotation

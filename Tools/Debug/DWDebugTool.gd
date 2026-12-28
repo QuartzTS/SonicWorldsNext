@@ -17,11 +17,14 @@
 ##     left
 ## m - Gives the player some rings
 ## , - Cycles through available shields
+## . - Toggles physics slowdown to 1/8th scale
+## / - Forces the partner to 'respawn'
 
 extends Node2D
 
 var brick_movement = Vector2(0, 0)
 var teleport_location = null
+var be_slow = false
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -30,7 +33,7 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	$BigMovingBrick.global_position += brick_movement
 	
-func try_cheat():
+func try_cheat() -> Key:
 	# Hurt the player tool
 	if Input.is_key_pressed(KEY_K):
 		Global.players[0].hit_player()
@@ -48,7 +51,7 @@ func try_cheat():
 		
 	if Input.is_key_pressed(KEY_SEMICOLON):
 		if teleport_location == null:
-			return 0
+			return KEY_NONE
 		
 		Global.players[0].global_position = teleport_location
 		if Global.players.size() > 1:
@@ -60,7 +63,15 @@ func try_cheat():
 		return KEY_M
 		
 	if Input.is_key_pressed(KEY_COMMA):
-		Global.players[0].set_shield((Global.players[0].shield + 1) % Global.players[0].SHIELDS.COUNT)
+		if Global.players[0].is_in_water():
+			# if the player is in water, the only bubble and normal shield are useful. We'll just
+			# switch between bubble and none to avoid extra conditions.
+			Global.players[0].set_shield(
+				PlayerChar.SHIELDS.NONE if Global.players[0].get_shield() == PlayerChar.SHIELDS.BUBBLE
+				else PlayerChar.SHIELDS.BUBBLE)
+		else:
+			# Otherwise cycle the shields in order
+			Global.players[0].set_shield((Global.players[0].get_shield() + 1) % PlayerChar.SHIELDS.size())
 		return KEY_COMMA
 		
 	# Place the test block below the player and make it move upwards
@@ -86,21 +97,28 @@ func try_cheat():
 		$BigMovingBrick.global_position = Global.players[0].global_position + Vector2(160, 0)
 		brick_movement = Vector2(-2, 0)
 		return KEY_P
-		
-	return 0
+	
+	if Input.is_key_pressed(KEY_PERIOD):
+		if be_slow:
+			Engine.time_scale = 1.0
+			be_slow = false
+		else:
+			Engine.time_scale = 0.125
+			be_slow = true
+		return KEY_PERIOD
+	
+	if Input.is_key_pressed(KEY_SLASH) and Global.players.size() > 1:
+		Global.players[1].respawn()
+		return KEY_SLASH
+	
+	
+	return KEY_NONE
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
-var just_pressed = null
+var just_pressed: Key = KEY_NONE
 func _process(_delta: float) -> void:
 	
-	if just_pressed != null and Input.is_key_pressed(just_pressed):
+	if just_pressed != KEY_NONE and Input.is_key_pressed(just_pressed):
 		return
 		
-	just_pressed = null
-	
-	var got_back = try_cheat()
-	
-	if got_back != 0:
-		just_pressed = got_back
-	
-	pass
+	just_pressed = try_cheat()

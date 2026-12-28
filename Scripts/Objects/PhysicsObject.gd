@@ -1,3 +1,5 @@
+
+## Class for things that move along the ground
 class_name PhysicsObject extends CharacterBody2D
 
 # Sensors
@@ -24,18 +26,18 @@ var groundLookDistance = 14 # how far down to look
 
 
 # physics variables
-var movement = velocity+Vector2(0.00001,0) # this is a band aid fix, physics objects have something triggered to make them work but it only happens when moving horizontally, so the solution for now is to have it add a unnoticeable amount of x movement
-var ground = true
-var roof = false
-var moveStepLength = 8*60
+var movement: Vector2 = velocity+Vector2(0.00001,0) # this is a band aid fix, physics objects have something triggered to make them work but it only happens when moving horizontally, so the solution for now is to have it add a unnoticeable amount of x movement
+var ground: bool = true
+var roof: bool = false
+var moveStepLength: int = 8*60
 # angle is the rotation based on the floor normal
-var angle = 0
-var gravityAngle = 0
-# the collission layer, 0 for low, 1 for high
-var collissionLayer = 0
+var angle: float = 0.0
+var gravityAngle: float = 0.0
+# the collission plane
+var collision_plane: Global.COLLISION_PLANES = Global.COLLISION_PLANES.LOW
 
 # translate, (ignores physics)
-var allowTranslate = false
+var allowTranslate: bool = false
 
 # Vertical sensor reference
 var getVert = null
@@ -64,21 +66,23 @@ func _ready():
 	#	i.enabled = true
 	update_sensors()
 	# Object check only needs to be set once
-	objectCheck.set_collision_mask_value(1,false)
-	objectCheck.set_collision_mask_value(14,true)
-	objectCheck.set_collision_mask_value(16,true)
-	objectCheck.set_collision_mask_value(17,true)
+	objectCheck.set_collision_mask_value(Global.COLLISION_LAYERS.TOP_SOLID, false)
+	objectCheck.set_collision_mask_value(Global.COLLISION_LAYERS.OBJECT, true)
+	objectCheck.set_collision_mask_value(Global.COLLISION_LAYERS.SOLID_IF_NOT_ROLLING, true)
+	objectCheck.set_collision_mask_value(Global.COLLISION_LAYERS.BLOCK_PLAYER_NO_PHYSICS_CHANGE, true)
 	objectCheck.hit_from_inside = true
-	verticalObjectCheck.set_collision_mask_value(1,false)
-	verticalObjectCheck.set_collision_mask_value(14,true)
+	verticalObjectCheck.set_collision_mask_value(Global.COLLISION_LAYERS.TOP_SOLID, false)
+	verticalObjectCheck.set_collision_mask_value(Global.COLLISION_LAYERS.OBJECT, true)
 	#objectCheck.enabled = true
 	#verticalObjectCheck.enabled = true
 	# middle should also check for objects
-	verticalSensorMiddle.set_collision_mask_value(14,true)
-	verticalSensorMiddleEdge.set_collision_mask_value(14,true)
-	verticalSensorMiddle.set_collision_mask_value(17,true)
-	verticalSensorMiddleEdge.set_collision_mask_value(17,true)
+	verticalSensorMiddle.set_collision_mask_value(Global.COLLISION_LAYERS.OBJECT, true)
+	verticalSensorMiddleEdge.set_collision_mask_value(Global.COLLISION_LAYERS.OBJECT, true)
+	verticalSensorMiddle.set_collision_mask_value(Global.COLLISION_LAYERS.BLOCK_PLAYER_NO_PHYSICS_CHANGE, true)
+	verticalSensorMiddleEdge.set_collision_mask_value(Global.COLLISION_LAYERS.BLOCK_PLAYER_NO_PHYSICS_CHANGE, true)
 
+## Resets the position of the PhysicsObject's sensor objects and reruns all collision
+## checks.
 func update_sensors():
 	var rotationSnap = snapped(rotation,deg_to_rad(90))
 	var shape = $HitBox.shape.size/2
@@ -94,7 +98,7 @@ func update_sensors():
 	
 	# calculate how far down to look if on the floor, the sensor extends more if the objects is moving, if the objects moving up then it's ignored,
 	# if you want behaviour similar to sonic 1, replace "min(abs(movement.x/60)+4,groundLookDistance)" with "groundLookDistance"
-	var extendFloorLook = min(abs(movement.x/60)+4,groundLookDistance)*(int(movement.y >= 0)*int(ground))
+	var extendFloorLook = min(abs(movement.x/60)+4,groundLookDistance)*float(movement.y >= 0 and ground)
 	
 	verticalSensorLeft.target_position.y = ((shape.y+extendFloorLook)*(int(movement.y >= 0)-int(movement.y < 0)))+yGroundDiff
 	
@@ -163,26 +167,38 @@ func update_sensors():
 	
 	# set collission mask values
 	for i in sensorList:
-		i.set_collision_mask_value(1,i.target_position.rotated(rotationSnap).y > 0)
-		i.set_collision_mask_value(2,i.target_position.rotated(rotationSnap).x > 0)
-		i.set_collision_mask_value(3,i.target_position.rotated(rotationSnap).x < 0)
-		i.set_collision_mask_value(4,i.target_position.rotated(rotationSnap).y < 0)
+		i.set_collision_mask_value(Global.COLLISION_LAYERS.TOP_SOLID, i.target_position.rotated(rotationSnap).y > 0)
+		i.set_collision_mask_value(Global.COLLISION_LAYERS.LEFT_SOLID, i.target_position.rotated(rotationSnap).x > 0)
+		i.set_collision_mask_value(Global.COLLISION_LAYERS.RIGHT_SOLID, i.target_position.rotated(rotationSnap).x < 0)
+		i.set_collision_mask_value(Global.COLLISION_LAYERS.BOTTOM_SOLID, i.target_position.rotated(rotationSnap).y < 0)
+		
+		# make sure directional solidity constants have consecutive values,
+		# as the tricks below depend on that
+		const _static_check_consecutive_values: int = 1 / int(
+			Global.COLLISION_LAYERS.LEFT_SOLID == Global.COLLISION_LAYERS.TOP_SOLID + 1 and
+			Global.COLLISION_LAYERS.RIGHT_SOLID == Global.COLLISION_LAYERS.TOP_SOLID + 2 and
+			Global.COLLISION_LAYERS.BOTTOM_SOLID == Global.COLLISION_LAYERS.TOP_SOLID + 3 and
+			Global.COLLISION_LAYERS.TOP_SOLID_LOW == Global.COLLISION_LAYERS.TOP_SOLID + 4 and
+			Global.COLLISION_LAYERS.LEFT_SOLID_LOW == Global.COLLISION_LAYERS.TOP_SOLID + 5 and
+			Global.COLLISION_LAYERS.RIGHT_SOLID_LOW == Global.COLLISION_LAYERS.TOP_SOLID + 6 and
+			Global.COLLISION_LAYERS.BOTTOM_SOLID_LOW == Global.COLLISION_LAYERS.TOP_SOLID + 7 and
+			Global.COLLISION_LAYERS.TOP_SOLID_HIGH == Global.COLLISION_LAYERS.TOP_SOLID + 8 and
+			Global.COLLISION_LAYERS.LEFT_SOLID_HIGH == Global.COLLISION_LAYERS.TOP_SOLID + 9 and
+			Global.COLLISION_LAYERS.RIGHT_SOLID_HIGH == Global.COLLISION_LAYERS.TOP_SOLID + 10 and
+			Global.COLLISION_LAYERS.BOTTOM_SOLID_HIGH == Global.COLLISION_LAYERS.TOP_SOLID + 11)
+		
 		# reset layer masks
-		i.set_collision_mask_value(5,false)
-		i.set_collision_mask_value(6,false)
-		i.set_collision_mask_value(7,false)
-		i.set_collision_mask_value(8,false)
-		i.set_collision_mask_value(9,false)
-		i.set_collision_mask_value(10,false)
-		i.set_collision_mask_value(11,false)
-		i.set_collision_mask_value(12,false)
+		i.collision_mask &= ~(
+			1 << (Global.COLLISION_LAYERS.TOP_SOLID_LOW - 1) | 1 << (Global.COLLISION_LAYERS.LEFT_SOLID_LOW - 1) |
+			1 << (Global.COLLISION_LAYERS.RIGHT_SOLID_LOW - 1) | 1 << (Global.COLLISION_LAYERS.BOTTOM_SOLID_LOW - 1) |
+			1 << (Global.COLLISION_LAYERS.TOP_SOLID_HIGH - 1) | 1 << (Global.COLLISION_LAYERS.LEFT_SOLID_HIGH - 1) |
+			1 << (Global.COLLISION_LAYERS.RIGHT_SOLID_HIGH - 1) | 1 << (Global.COLLISION_LAYERS.BOTTOM_SOLID_HIGH - 1))
 		
 		# set layer masks
-		i.set_collision_mask_value(1+((collissionLayer+1)*4),i.get_collision_mask_value(1))
-		i.set_collision_mask_value(2+((collissionLayer+1)*4),i.get_collision_mask_value(2))
-		i.set_collision_mask_value(3+((collissionLayer+1)*4),i.get_collision_mask_value(3))
-		i.set_collision_mask_value(4+((collissionLayer+1)*4),i.get_collision_mask_value(4))
-	
+		var directional_collisions: int = (i.collision_mask &
+			1 << (Global.COLLISION_LAYERS.TOP_SOLID - 1) | 1 << (Global.COLLISION_LAYERS.LEFT_SOLID - 1) |
+			1 << (Global.COLLISION_LAYERS.RIGHT_SOLID - 1) | 1 << (Global.COLLISION_LAYERS.BOTTOM_SOLID - 1))
+		i.collision_mask |= directional_collisions << (4 * (collision_plane + 1))
 	
 	horizontalSensor.force_raycast_update()
 	backSensor.force_raycast_update()
@@ -224,7 +240,6 @@ func _physics_process(delta):
 		var roofMemory = roof
 		ground = is_on_floor()
 		roof = is_on_ceiling()
-		
 		
 		# Wall sensors
 		# Check if colliding
@@ -301,7 +316,7 @@ func _physics_process(delta):
 			# if no on ground emit "disconectFloor"
 			else:
 				disconectFloor.emit()
-				disconect_from_floor(true)
+				disconnect_from_floor(true)
 		if roofMemory != roof:
 			# if on roof emit "connectCeiling"
 			if roof:
@@ -327,7 +342,7 @@ func _physics_process(delta):
 		var maskMemory = collision_mask
 		
 		# move in place to make sure the player doesn't clip into objects
-		set_collision_mask_value(17,true)
+		set_collision_mask_value(Global.COLLISION_LAYERS.BLOCK_PLAYER_NO_PHYSICS_CHANGE, true)
 		var _col = move_and_collide(Vector2.ZERO)
 		
 		var dirList = [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]
@@ -365,7 +380,10 @@ func _physics_process(delta):
 		collision_layer = layerMemory
 	positionChanged.emit()
 	
-
+## Snaps the physics objeect to the nearest requested angle increment.
+## @param angleSnap - angle increment in degrees
+## note: You should probably use something that multiplies evenly into 360 if you
+## want to use this function.
 func snap_angle(angleSnap = 0.0):
 	var wrapAngle = wrapf(angleSnap,deg_to_rad(0.0),deg_to_rad(360.0))
 
@@ -379,7 +397,9 @@ func snap_angle(angleSnap = 0.0):
 	# Left Wall
 	return deg_to_rad(270.0)
 	
-
+## Returns one of the left vertical sensor, the right veritcal sensor, or null
+## for the physics object depending on whether or not either of them are touching
+## ground and if both are, which one's collision point is closer to the physics object
 func get_nearest_vertical_sensor():
 	verticalSensorLeft.force_raycast_update()
 	verticalSensorRight.force_raycast_update()
@@ -399,7 +419,9 @@ func get_nearest_vertical_sensor():
 	else:
 		return verticalSensorRight
 
-func disconect_from_floor(force = false):
+## Converts the player's ground movement (single dimensional) into air movement
+## (two dimensional)
+func disconnect_from_floor(force = false):
 	if ground or force:
 		# convert velocity
 		movement = movement.rotated(angle-gravityAngle)
@@ -408,7 +430,7 @@ func disconect_from_floor(force = false):
 		if (snap_angle(rotation) != snap_angle(gravityAngle)):
 			rotation = snap_angle(gravityAngle)
 
-# checks and pushes the player out if a collision is detected vertically in either direction
+## checks and pushes the player out if a collision is detected vertically in either direction
 func push_vertical():
 	# set movement memory
 	var movementMemory = movement
@@ -428,18 +450,16 @@ func push_vertical():
 	# reset movement
 	movement = movementMemory
 
-# Return true if there is a ceiling above the object based on its y size.
+## Return true if there is a ceiling above the object based on its y size.
 func check_for_ceiling():
 	var detection = false
 	# Create and set up a temporary Raycast
 	var ceilChecker = RayCast2D.new()
 	$HitBox.add_child(ceilChecker)
-	ceilChecker.collision_mask = 2184
 	
-	if collissionLayer == 0:
-		ceilChecker.set_collision_mask_value(12,false)
-	else:
-		ceilChecker.set_collision_mask_value(8,false)
+	ceilChecker.set_collision_mask_value(Global.COLLISION_LAYERS.BOTTOM_SOLID, true)
+	ceilChecker.set_collision_mask_value(Global.COLLISION_LAYERS.BOTTOM_SOLID_LOW, (collision_plane == Global.COLLISION_PLANES.LOW))
+	ceilChecker.set_collision_mask_value(Global.COLLISION_LAYERS.BOTTOM_SOLID_HIGH, (collision_plane != Global.COLLISION_PLANES.LOW))
 	
 	ceilChecker.target_position.y = 0-verticalSensorLeft.target_position.y
 	ceilChecker.force_raycast_update()
@@ -468,3 +488,15 @@ func get_movement():
 ## Sets the movement value of the PhysicObject
 func set_movement(newMovement : Vector2):
 	self.movement = newMovement
+
+## Returns true if the PhysicsObject is on the ground
+func is_on_ground():
+	return ground
+
+## Gets the PhysicsObject's angle (in radians)
+func get_angle() -> float:
+	return angle
+
+## Sets the PhysicsObject's angle (supply new angle as radians)
+func set_angle(new_angle: float) -> void:
+	self.angle = new_angle

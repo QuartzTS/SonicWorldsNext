@@ -2,9 +2,10 @@ extends PlayerState
 
 var dashPower = 12
 
-func _process(delta):
+func state_process(delta: float) -> void:
 	# dust sprite
 	var dash = parent.sprite.get_node("DashDust")
+	var animator: PlayerCharAnimationPlayer = parent.get_avatar().get_animator()
 	dash.visible = true
 	dash.flip_h = parent.sprite.flip_h
 	dash.offset.x = abs(dash.offset.x)*sign(-1+int(dash.flip_h)*2)
@@ -18,26 +19,27 @@ func _process(delta):
 	
 	# animation based on speed
 	if(speedCalc < 6*60):
-		parent.animator.play("walk")
+		animator.play("walk")
 	elif(parent.spindashPower < dashPower):
-		parent.animator.play("run")
+		animator.play("run")
 	else:
-		parent.animator.play("peelOut")
+		animator.play("peelOut")
 
 
 	# release
 	if (parent.inputs[parent.INPUTS.YINPUT] >= 0):
 		# Lock camera
-		parent.lock_camera((parent.spindashPower+4)/60.0)
+		parent.get_camera().lock((parent.spindashPower+4.0)/60.0)
 		
 		# Release
-		parent.movement.x = speedCalc*parent.direction
+		parent.movement.x = speedCalc * parent.get_direction()
 		parent.sfx[3].play()
 		parent.sfx[2].stop()
 		parent.peelOutCharge = 0.0
 		parent.set_state(parent.STATES.NORMAL)
 
-func _physics_process(delta):
+
+func state_physics_process(delta: float) -> void:
 	# Gravity
 	if !parent.ground:
-		parent.movement.y += parent.grv/GlobalFunctions.div_by_delta(delta)
+		parent.movement.y += parent.get_physics().gravity / GlobalFunctions.div_by_delta(delta)

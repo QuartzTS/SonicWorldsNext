@@ -1,10 +1,11 @@
-extends Node2D
+class_name Level extends Node2D
 
-@export var music = preload("res://Audio/Soundtrack/6. SWD_TLZa1.ogg")
+@export var music: AudioStream = preload("res://Audio/Soundtrack/6. SWD_TLZa1.ogg")
+@export var music_alt: AudioStream = null
 @export var nextZone: String = "res://Scene/Zones/BaseZone.tscn"
 
-@export_enum("Bird", "Squirrel", "Rabbit", "Chicken", "Penguin", "Seal", "Pig", "Eagle", "Mouse", "Monkey", "Turtle", "Bear")var animal1 = 0
-@export_enum("Bird", "Squirrel", "Rabbit", "Chicken", "Penguin", "Seal", "Pig", "Eagle", "Mouse", "Monkey", "Turtle", "Bear")var animal2 = 1
+@export var animal1: Animal.ANIMAL_TYPE = Animal.ANIMAL_TYPE.BIRD
+@export var animal2: Animal.ANIMAL_TYPE = Animal.ANIMAL_TYPE.SQUIRREL
 
 # Boundries
 @export var setDefaultLeft = true
@@ -28,24 +29,18 @@ func _ready():
 		Global.hardBorderBottom  = defaultBottomBoundry
 	
 	level_reset_data(false)
+	Global.set_level(self)
 
 # used for stage starts, also used for returning from special stages
 func level_reset_data(playCard = true):
 	# music handling
-	Global.bossMusic.stop()
-	if Global.music != null:
-		if music != null:
-			Global.music.stream = music
-			Global.music.play()
-			Global.music.stream_paused = false
-		else:
-			Global.music.stop()
-			Global.music.stream = null
-	
+	MusicController.reset_music_themes()
+	if music != null:
+		MusicController.set_level_music(music, music_alt)
 	# set next zone
-	if nextZone != null:
-		Global.nextZone = nextZone
+	Global.nextZone = nextZone
 	
+	# set pausing to true
 	Main.sceneCanPause = true
 	# set animals
 	Global.animals = [animal1,animal2]

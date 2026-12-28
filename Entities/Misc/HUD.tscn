@@ -1,22 +1,21 @@
-[gd_scene load_steps=32 format=3 uid="uid://c30uceea18q1w"]
+[gd_scene load_steps=31 format=3 uid="uid://c30uceea18q1w"]
 
-[ext_resource type="Texture2D" uid="uid://dloxtqer7p78l" path="res://Graphics/HUD/hud_lives.png" id="2_cfvjc"]
 [ext_resource type="Material" uid="uid://bveqi5m5ihsgj" path="res://Shaders/PlayerPalette.tres" id="2_xy7bp"]
 [ext_resource type="FontFile" uid="uid://cj70hn8i05uo5" path="res://Graphics/HUD/hud_lives_numerals.png" id="3_eauoj"]
+[ext_resource type="Texture2D" uid="uid://djle3p8pihhv4" path="res://Graphics/HUD/hud_lives_sonic.png" id="3_nn5u6"]
 [ext_resource type="Texture2D" uid="uid://c7d6313minexh" path="res://Graphics/HUD/hud_text.png" id="5_kre34"]
 [ext_resource type="Script" path="res://Scripts/Misc/HUD.gd" id="6"]
 [ext_resource type="FontFile" uid="uid://cticydrc4dda2" path="res://Graphics/HUD/hud_numerals.png" id="6_synv7"]
 [ext_resource type="Texture2D" uid="uid://gswo6rq3uyy8" path="res://Graphics/HUD/LevelCards/Banner.png" id="7_ccygi"]
+[ext_resource type="FontFile" uid="uid://3dtk7ug486gi" path="res://Graphics/HUD/hud_numerals_hyper.png" id="7_fiwnx"]
 [ext_resource type="FontFile" uid="uid://v4hx32xo1ema" path="res://Graphics/HUD/LevelCards/font/largefont4.png" id="7_uj3el"]
 [ext_resource type="Texture2D" uid="uid://c7a17v25ap4ow" path="res://Graphics/HUD/LevelCards/ActCards.png" id="9_3i4aq"]
 [ext_resource type="FontFile" uid="uid://qan4ss21y5gp" path="res://Graphics/HUD/LevelCards/font/smallfont3.png" id="10_8dyi8"]
 [ext_resource type="Texture2D" uid="uid://bn4id4yr1lron" path="res://Graphics/HUD/hud_results_text.png" id="10_ddlv5"]
 [ext_resource type="Texture2D" uid="uid://bbm5bncrd1o4k" path="res://Graphics/HUD/LevelCards/EdgePattern.png" id="10_xpi0a"]
 [ext_resource type="Material" uid="uid://uh2c8jbp8qwd" path="res://Shaders/WaterPalette.tres" id="13_1ly2g"]
-[ext_resource type="PackedScene" uid="uid://bass3w6af55vw" path="res://Tools/Timing/ProcessTimer.tscn" id="13_g84gd"]
 [ext_resource type="Texture2D" uid="uid://60ak1q0xrn1s" path="res://Graphics/HUD/hud_gametimeover.png" id="15_oja0m"]
 [ext_resource type="AudioStream" uid="uid://dh4rsaka62ph4" path="res://Audio/SFX/Gimmicks/Switch.wav" id="16"]
-[ext_resource type="AudioStream" uid="uid://dnyw7remih6op" path="res://Audio/Soundtrack/8. SWD_GameOver.ogg" id="16_vq3lx"]
 [ext_resource type="AudioStream" uid="uid://clgobastngtvy" path="res://Audio/SFX/Misc/Score.wav" id="17"]
 
 [sub_resource type="Animation" id="5"]
@@ -692,9 +691,8 @@ grow_vertical = 0
 
 [node name="Icon" type="Sprite2D" parent="LifeCounter"]
 material = ExtResource("2_xy7bp")
-texture = ExtResource("2_cfvjc")
+texture = ExtResource("3_nn5u6")
 centered = false
-vframes = 7
 
 [node name="LifeText" type="Label" parent="LifeCounter/Icon"]
 offset_left = 32.0
@@ -739,6 +737,15 @@ offset_right = 56.0
 offset_bottom = 51.0
 theme_override_fonts/font = ExtResource("6_synv7")
 text = "0"
+
+[node name="BlueRingCount" type="Label" parent="Counters/Text"]
+visible = false
+offset_left = 40.0
+offset_top = 32.0
+offset_right = 64.0
+offset_bottom = 51.0
+theme_override_fonts/font = ExtResource("7_fiwnx")
+text = "AB0"
 
 [node name="Time" type="Sprite2D" parent="Counters/Text"]
 visible = false
@@ -858,7 +865,7 @@ anchor_right = 1.0
 anchor_bottom = 0.003
 offset_left = -32.0
 offset_top = -12.352
-offset_right = 4832.0
+offset_right = 5248.0
 offset_bottom = 243.648
 grow_horizontal = 0
 grow_vertical = 2
@@ -866,11 +873,11 @@ texture = ExtResource("10_xpi0a")
 stretch_mode = 1
 
 [node name="CardMover" type="AnimationPlayer" parent="LevelCard"]
+process_mode = 1
 libraries = {
 "": SubResource("AnimationLibrary_15hsr")
 }
 autoplay = "Slider"
-speed_scale = 4.0
 
 [node name="CardPlayer" type="AnimationPlayer" parent="LevelCard"]
 libraries = {
@@ -962,8 +969,6 @@ text = "0"
 wait_time = 6.0
 one_shot = true
 
-[node name="CounterCount" parent="LevelClear" instance=ExtResource("13_g84gd")]
-
 [node name="Counter" type="AudioStreamPlayer" parent="LevelClear"]
 stream = ExtResource("16")
 bus = &"SFX"
@@ -1002,10 +1007,6 @@ libraries = {
 "": SubResource("AnimationLibrary_dmnhc")
 }
 
-[node name="GameOverMusic" type="AudioStreamPlayer" parent="GameOver"]
-stream = ExtResource("16_vq3lx")
-bus = &"Music"
-
 [node name="Water" type="CanvasLayer" parent="."]
 
 [node name="WaterOverlay" type="ColorRect" parent="Water"]
@@ -1022,5 +1023,3 @@ visible = false
 layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
-
-[connection signal="timeout" from="LevelClear/CounterCount" to="." method="_on_CounterCount_timeout"]

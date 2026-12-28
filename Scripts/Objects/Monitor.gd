@@ -1,30 +1,80 @@
 @tool
 extends CharacterBody2D
 
+static var _orig_texture: Texture2D = null
+
+static var _1up_textures: Array[Texture2D] = []
+
+static var _orig_vframes: int
+static var _orig_hframes: int
+
 var physics = false
 var grv = 0.21875
 var yspeed = 0
-var playerTouch = null
+var playerTouch: PlayerChar = null
 var isActive = true
-@export_enum("Ring", "Speed Shoes", "Invincibility", "Shield", "Elec Shield", "Fire Shield",
-"Bubble Shield", "Super", "Blue Ring", "Boost", "1up") var item = 0
 var Explosion = preload("res://Entities/Misc/BadnickSmoke.tscn")
 
+enum ITEMS {
+	# when adding new item types, please make sure
+	# 1up is the last item in the list
+	RING, SPEED_SHOES, INVINCIBILITY, SHIELD, ELEC_SHIELD, FIRE_SHIELD,
+	BUBBLE_SHIELD, SUPER, _1UP, ROBOTNIK, HYPER_RING
+}
+@export var item: ITEMS = ITEMS.RING:
+	set(value):
+		item = value
+		if _orig_texture != null:
+			_set_item_frame()
+
+func _set_item_frame():
+	if item == ITEMS._1UP:
+		$Item.hframes = 1
+		$Item.vframes = 1
+		$Item.frame = 0
+		$Item.texture = _1up_textures[0 if Engine.is_editor_hint() else Global.PlayerChar1]
+		if !Engine.is_editor_hint():
+			$Item.material = Global.get_material_for_character(Global.PlayerChar1)
+	else:
+		$Item.vframes = _orig_vframes
+		$Item.hframes = _orig_hframes
+		$Item.frame = item - int(item > ITEMS._1UP) # skip 1up
+		$Item.texture = _orig_texture
 
 func _ready():
-	# set frame
-	$Item.frame = item+2
-	# Life Icon (life icons are a special case)
-	if item == 10 and !Engine.is_editor_hint():
-		$Item.frame = item+1+Global.PlayerChar1
-	if !Engine.is_editor_hint() and Global.nodeMemory.has(get_path()):
-		set_destroyed()
-	
+	var in_editor: bool = Engine.is_editor_hint()
+	if _orig_texture == null:
+		# back up the original texture and the number of frames in it
+		_orig_texture = $Item.texture as Texture2D
+		_orig_vframes = $Item.vframes
+		_orig_hframes = $Item.hframes
+		# resize the 1up textures array
+		var char_names: Array = Global.CHARACTERS.keys()
+		var num_characters: int = char_names.size()
+		_1up_textures.resize(1 if in_editor else num_characters)
+		# replace "NONE" with the name of the 1'st character from the list,
+		# for development purposes (e.g. when we implement a new game mode
+		# and PlayerChar1 is not set, so Godot won't throw a ton of errors)
+		char_names[0] = char_names[1]
+		# load textures for character-specific frames
+		# (if we are in the editor, only load the icon for the 1'st character
+		# from the list, as the other icons won't be shown in the editor anyway)
+		for i: int in (1 if in_editor else num_characters):
+			_1up_textures[i] = load("res://Graphics/Items/monitor_icon_%s.png" % char_names[i].to_lower()) as Texture2D
 
-func _process(_delta):
-	# update for editor
-	if (Engine.is_editor_hint()):
-		$Item.frame = item+2
+	# when in the editor, frame 0 in the monitor sprite sheet overlaps the item icon
+	# with static, which is why we need to set the 1'st frame for the monitor sprite,
+	# so the item icon could be seen through the transparent part of that frame
+	if in_editor:
+		$Monitor.play("", 0.0)
+		$Monitor.set_frame_and_progress(1, 0.0)
+		set_physics_process(false)
+
+	# set item frame
+	_set_item_frame()
+	#Outside of Editor mode, if the monitor was already broken, set as destroyed.
+	if !in_editor and Global.nodeMemory.has(get_path()):
+		set_destroyed()
 
 func destroy():
 	# skip if not activated
@@ -38,6 +88,8 @@ func destroy():
 	# deactivate
 	isActive = false
 	physics = false
+	# Mark as destroyed
+	Global.nodeMemory.append(get_path())
 	
 	# set item to have a high Z index so it overlays a lot
 	$Item.z_index += 1000
@@ -49,41 +101,43 @@ func destroy():
 	await $Animator.animation_changed
 	# enable effect
 	match (item):
-		0: # Rings
-			playerTouch.rings += 10
-			$SFX/Ring.play()
-		1: # Speed Shoes
+		ITEMS.RING:
+			playerTouch.give_ring(10)
+		ITEMS.SPEED_SHOES:
 			if !playerTouch.get("isSuper"):
 				playerTouch.shoeTime = 20
 				playerTouch.switch_physics()
-				Global.currentTheme = 1
-				Global.effectTheme.stream = Global.themes[Global.currentTheme]
-				Global.effectTheme.play()
-		2: # Invincibility
+				MusicController.play_music_theme(MusicController.MusicTheme.SPEED_UP)
+		ITEMS.INVINCIBILITY:
 			if !playerTouch.get("isSuper"):
 				playerTouch.supTime = 20
-				playerTouch.shieldSprite.visible = false # turn off barrier for stars
 				playerTouch.show_invincibility_barrier()
-				Global.currentTheme = 0
-				Global.effectTheme.stream = Global.themes[Global.currentTheme]
-				Global.effectTheme.play()
-		3: # Shield
+				MusicController.play_music_theme(MusicController.MusicTheme.INVINCIBLE)
+		ITEMS.SHIELD:
 			playerTouch.set_shield(playerTouch.SHIELDS.NORMAL)
-		4: # Elec
+		ITEMS.ELEC_SHIELD:
 			playerTouch.set_shield(playerTouch.SHIELDS.ELEC)
-		5: # Fire
+		ITEMS.FIRE_SHIELD:
 			playerTouch.set_shield(playerTouch.SHIELDS.FIRE)
-		6: # Bubble
+		ITEMS.BUBBLE_SHIELD:
 			playerTouch.set_shield(playerTouch.SHIELDS.BUBBLE)
-		7: # Super
+		ITEMS.SUPER:
 			playerTouch.rings += 50
 			if !playerTouch.get("isSuper"):
-				playerTouch.set_state(playerTouch.STATES.SUPER)
-		10: # 1up
-			Global.life.play()
+				playerTouch.set_state(PlayerChar.STATES.SUPER)
+		ITEMS._1UP:
+			MusicController.play_music_theme(MusicController.MusicTheme._1UP)
 			Global.lives += 1
-			Global.effectTheme.volume_db = -100
-			Global.music.volume_db = -100
+		ITEMS.ROBOTNIK:
+			playerTouch.hit_player(playerTouch.global_position, Global.HAZARDS.NORMAL, 9, true)
+		ITEMS.HYPER_RING:
+			playerTouch.set_hyper_ring(true)
+
+func set_destroyed():
+	# deactivate
+	isActive = false
+	physics = false
+	$Animator.play("DestroyMonitor")
 
 
 func set_destroyed():
@@ -94,16 +148,15 @@ func set_destroyed():
 
 
 func _physics_process(delta):
-	if !Engine.is_editor_hint():
-		# if physics are on make em fall
-		if physics:
-			var collide = move_and_collide(Vector2(0,yspeed)*delta)
-			yspeed += grv/GlobalFunctions.div_by_delta(delta)
-			if collide and yspeed > 0:
-				physics = false
+	# if physics are on make em fall
+	if physics:
+		var collide = move_and_collide(Vector2(0.0,yspeed*delta))
+		yspeed += grv/GlobalFunctions.div_by_delta(delta)
+		if collide and yspeed > 0:
+			physics = false
 
 # physics collision check, see physics object
-func physics_collision(body, hitVector):
+func physics_collision(body: PlayerChar, hitVector):
 	# Monitor head bouncing
 	if hitVector.y < 0:
 		yspeed = -1.5*60
@@ -111,7 +164,8 @@ func physics_collision(body, hitVector):
 		if body.movement.y < 0:
 			body.movement.y *= -1
 	# check that player has the rolling layer bit set
-	elif body.get_collision_layer_value(20):
+	elif body.get_collision_layer_value(Global.COLLISION_LAYERS.DAMAGE_ENTITIES):
+		body.player_bounce(self, PlayerChar.BOUNCE_MODES.GIMMICK)
 		# Bounce from below
 		if hitVector.x != 0:
 			# check conditions for interaction (and the player is the first player)
@@ -123,10 +177,10 @@ func physics_collision(body, hitVector):
 				body.movement.x = 0
 		# check if player is not an ai or spindashing
 		# if they are then destroy
-		if body.playerControl == 1 and body.currentState != body.STATES.SPINDASH:
+		if body.is_independent() and body.get_state() != body.STATES.SPINDASH:
 			body.movement.y = -abs(body.movement.y)
 			
-			if body.currentState == body.STATES.ROLL:
+			if body.get_state() == PlayerChar.STATES.ROLL:
 				body.movement.y = 0
 			body.ground = false
 			playerTouch = body
