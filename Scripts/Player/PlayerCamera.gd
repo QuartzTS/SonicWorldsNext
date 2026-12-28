@@ -88,13 +88,8 @@ func update(force_move: bool = false) -> void:
 	
 	# Extra drag margin for rolling
 	var adjust: Vector2 = Vector2.ZERO
-	match player.character:
-		Global.CHARACTERS.TAILS:
-			if player_state == PlayerChar.STATES.ROLL:
-				adjust = Vector2(0.0,-1.0)
-		_: # default
-			if player_state == PlayerChar.STATES.ROLL:
-				adjust = Vector2(0.0,-5.0)
+	if player.get_hitbox() == player.get_predefined_hitbox(PlayerChar.HITBOXES.ROLL):
+		adjust.y = (player.get_predefined_hitbox(PlayerChar.HITBOXES.ROLL).y - player.get_predefined_hitbox(PlayerChar.HITBOXES.NORMAL).y) / 2.0
 	
 	# Camera lock
 	# remove round() if you are not making a pixel perfect game

@@ -1,4 +1,4 @@
-[gd_scene load_steps=95 format=3 uid="uid://cy7p77qjddhqc"]
+[gd_scene load_steps=94 format=3 uid="uid://cy7p77qjddhqc"]
 
 [ext_resource type="Script" path="res://Scripts/Player/PlayerAvatars/ShadowAvatar.gd" id="1_ual21"]
 [ext_resource type="Resource" uid="uid://ccsk0spsusstm" path="res://Scripts/Player/PlayerAvatars/PlayerPhysics/SonicSuper.tres" id="2_jav52"]
@@ -1679,9 +1679,6 @@ animations = [{
 "speed": 60.0
 }]
 
-[sub_resource type="RectangleShape2D" id="111"]
-size = Vector2(18, 22)
-
 [sub_resource type="Animation" id="Animation_o1vbe"]
 resource_name = "Flash"
 length = 0.5
@@ -1789,12 +1786,6 @@ modulate = Color(1, 1, 1, 0.501961)
 sprite_frames = SubResource("SpriteFrames_rn1r6")
 autoplay = "default"
 offset = Vector2(-8, 0)
-
-[node name="CrouchBox" type="CollisionShape2D" parent="."]
-visible = false
-position = Vector2(0, 8)
-shape = SubResource("111")
-disabled = true
 
 [node name="SuperPalette" type="AnimationPlayer" parent="."]
 libraries = {

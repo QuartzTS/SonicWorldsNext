@@ -63,8 +63,6 @@ enum STATES {NORMAL, AIR, JUMP, ROLL, SPINDASH, PEELOUT, PATHFOLLOW, HIT, DIE, C
 SUPER, FLY, RESPAWN, GIMMICK, GLIDE, CHARACTERACTION}
 var current_state = STATES.AIR
 @onready var hitBoxOffset = {normal = $HitBox.position, crouch = $HitBox.position}
-@onready var defaultHitBoxPos = $HitBox.position
-var crouchBox = null
 
 ## Shield enumerator.
 enum SHIELDS { NONE, NORMAL, FIRE, ELEC, BUBBLE }
@@ -277,13 +275,8 @@ func _ready():
 	_animator.connect("animation_started",Callable(self,"_on_PlayerAnimation_animation_started"))
 	defaultSpriteOffset = sprite.offset
 	
-	# set secondary hitboxes
-	crouchBox = player_avatar.get_node_or_null("CrouchBox")
-	if crouchBox != null:
-		crouchBox.get_parent().remove_child(crouchBox)
-		add_child(crouchBox)
-		crouchBox.disabled = true
-		hitBoxOffset.crouch = crouchBox.position
+	
+	hitBoxOffset.crouch = (get_predefined_hitbox(HITBOXES.NORMAL) - get_predefined_hitbox(HITBOXES.CROUCH)) / 2.0
 	
 	# add center reference node
 	centerReference = player_avatar.get_node_or_null("CenterReference")
@@ -1291,8 +1284,7 @@ func set_state(new_state: PlayerChar.STATES,
 	var new_state_obj: PlayerState = null
 	var old_state_obj: PlayerState = state_list[current_state]
 	
-	defaultHitBoxPos = hitBoxOffset.normal
-	$HitBox.position = defaultHitBoxPos
+	$HitBox.position = Vector2.ZERO
 	
 	# IF the old state is character action, we need to proxy to the real state
 	if current_state == STATES.CHARACTERACTION:

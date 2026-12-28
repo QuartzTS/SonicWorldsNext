@@ -1,4 +1,4 @@
-[gd_scene load_steps=84 format=3 uid="uid://by3kgbgiinm60"]
+[gd_scene load_steps=83 format=3 uid="uid://by3kgbgiinm60"]
 
 [ext_resource type="Material" uid="uid://bveqi5m5ihsgj" path="res://Shaders/PlayerPalette.tres" id="1"]
 [ext_resource type="Script" path="res://Scripts/Player/PlayerAvatars/TailsAvatar.gd" id="1_ifxof"]
@@ -1740,9 +1740,6 @@ _data = {
 "stop": SubResource("112")
 }
 
-[sub_resource type="RectangleShape2D" id="122"]
-size = Vector2(18, 19)
-
 [sub_resource type="Animation" id="Animation_gl4ec"]
 resource_name = "Flash"
 length = 0.5
@@ -1845,11 +1842,6 @@ libraries = {
 "": SubResource("AnimationLibrary_14wfa")
 }
 autoplay = "default"
-
-[node name="CrouchBox" type="CollisionShape2D" parent="."]
-position = Vector2(0, 5.5)
-shape = SubResource("122")
-disabled = true
 
 [node name="SuperPalette" type="AnimationPlayer" parent="."]
 libraries = {
