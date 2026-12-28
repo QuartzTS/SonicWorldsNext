@@ -55,19 +55,19 @@ func state_exit_entry(new_state: PlayerChar.STATES, new_character_state: int = -
 
 func register_process_supplement(_supplement: Callable) -> void:
 	push_error("Attempted to register_process_supplement to CharacterAction state. This is ",
-	           "a proxy state and not intended for use in this way.")
+			   "a proxy state and not intended for use in this way.")
 	return
 
 
 func register_exit_supplement(_supplement: Callable):
 	push_error("Attempted to register_exit_supplement to CharacterAction state. This is ",
-	           "a proxy state and not intended for use in this way.")
+			   "a proxy state and not intended for use in this way.")
 	return
 
 
 func set_hands_free(_new_hands_free: bool) -> void:
 	push_error("Attempted to set_hands-free to CharacterAction state. This is a proxy state",
-	           "and not intended for use in this way.")
+			   "and not intended for use in this way.")
 
 
 ## Proxies to the character-specific state's get_invulnerability function
