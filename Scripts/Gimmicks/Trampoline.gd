@@ -165,9 +165,9 @@ func draw_tool():
 		draw_at_pos_internal(Vector2(ringsMargin + (n * ringsBetween), yOffset))
 		
 	draw_texture(platformSprite, Vector2(0 - platformSprite.get_width() / 2.0,
-	                                     platformOffset - (platformSprite.get_height() / 2.0)
-	                                     )
-	            )
+										 platformOffset - (platformSprite.get_height() / 2.0)
+										 )
+				)
 
 	return
 
