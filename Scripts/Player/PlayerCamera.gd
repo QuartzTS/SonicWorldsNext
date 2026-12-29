@@ -11,7 +11,7 @@ var dist: Vector2 = Vector2(32.0,64.0)
 
 ## Max. camera offset by the Y axis when looking up/down.[br]
 ## [code]look_dist[0][/code] is up, [code]look_dist[1][/code] is down.
-var look_dist: Array[float] = [-104.0,88.0]
+var look_dist: Array[float] = [104.0, 88.0]
 
 ## Camera movement speed when the player is looking up/down.
 var look_amount: float = 0.0
