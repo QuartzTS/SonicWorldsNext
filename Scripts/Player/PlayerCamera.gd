@@ -43,7 +43,7 @@ func _init(p_player: PlayerChar) -> void:
 	enabled = (player.playerControl == 1)
 	var view_size: Vector2 = player.get_viewport_rect().size
 	drag_left_margin =   dist.x/view_size.x
-	drag_right_margin =  dist.x/view_size.x
+	drag_right_margin =  0.0#dist.x/view_size.x
 	drag_top_margin =    dist.y/view_size.y
 	drag_bottom_margin = dist.y/view_size.y
 	drag_horizontal_enabled = true
@@ -93,7 +93,7 @@ func update(force_move: bool = false) -> void:
 	
 	# Camera lock
 	# remove round() if you are not making a pixel perfect game
-	var look_pos: Vector2 = (player.global_position+Vector2(0,look_offset)+adjust).round()
+	var look_pos: Vector2 = (player.global_position+Vector2(0,look_offset+16.0)+adjust).round()
 	if lock_time == 0.0 and (force_move or global_position.distance_to(look_pos) <= 16.0):
 		# limit_length speed camera
 		var delta: float = 16.0*60.0*get_physics_process_delta_time()
@@ -119,14 +119,14 @@ func update(force_move: bool = false) -> void:
 
 func finalize(delta: float) -> void:
 	# Lerp camera scroll based on if on floor
-	var player_offset: float = (absf(player.global_position.y-get_target_position().y)*2.0)/dist.y
+	var player_offset: float = (absf(player.global_position.y-get_target_position().y+16.0)*2.0)/dist.y
 	var scroll_speed: float = 4.0*60.0*delta
 	
 	drag_lerp = maxf(float(!player.ground),minf(drag_lerp,player_offset)-6.0*delta)
 	
 	# Looking/Lag
 	look_amount = clampf(look_amount,-1.0,1.0)
-	look_offset = lerpf(0.0,look_dist[0],minf(0.0,-look_amount))+lerpf(0.0,look_dist[1],minf(0.0,look_amount))
+	look_offset = lerpf(0.0,look_dist[0],minf(0.0,look_amount))+lerpf(0.0,look_dist[1],maxf(0.0,look_amount))
 	
 	if look_amount != 0.0:
 		var look_direction: float = signf(look_amount)
